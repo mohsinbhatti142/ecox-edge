@@ -1,0 +1,91 @@
+# ============================================================
+# EcoX-Edge — Configuration: C-MAPSS FD001 Dataset
+# ============================================================
+
+dataset:
+  name: cmapss
+  subset: FD001
+  train_path: data/cmapss/train_FD001.txt
+  test_path:  data/cmapss/test_FD001.txt
+  rul_path:   data/cmapss/RUL_FD001.txt
+  n_train_units: 100
+  n_test_units:  100
+  # 14 selected operational/sensor features (drop constant sensors 1,5,6,10,16,18,19)
+  n_sensors: 14
+  rul_cap: 125                # piecewise-linear RUL label cap
+
+preprocessing:
+  window_size: 30             # T: shorter window for denser RUL labels
+  step_size: 1                # stride s = 1 (dense labels for CMAPSS)
+  butterworth_order: 4
+  butterworth_cutoff_fallback: 0.4
+
+vae:
+  latent_dim: 32
+  encoder_channels: [64, 128, 256]
+  kernel_size: 3
+  fc_hidden: 512
+  beta: 1.0
+  warmup_epochs: 25
+  epochs: 50
+  batch_size: 64
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  checkpoint_dir: checkpoints/cmapss/vae
+
+predictor:
+  cnn_filters: 128
+  cnn_kernel_size: 3
+  n_cnn_blocks: 3
+  d_model: 128
+  n_heads: 4
+  n_transformer_layers: 2
+  ffn_dim: 256
+  dropout: 0.2
+  regressor_hidden: 64
+  epochs: 50
+  batch_size: 64
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  checkpoint_dir: checkpoints/cmapss/predictor
+
+ppo:
+  state_dim: 3
+  action_dim: 3
+  policy_hidden: [64, 64]
+  value_hidden: [64, 64]
+  lr: 3.0e-4
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_epsilon: 0.2
+  value_coeff: 0.5
+  entropy_coeff: 0.01
+  batch_size: 64
+  mini_batch_size: 32
+  ppo_epochs: 4
+  n_episodes: 1000
+  power_base_w: 2.5
+  power_active_w: 7.5
+  alpha: 0.7
+  lam: 0.3
+  hi_terminal_threshold: 0.1
+  checkpoint_dir: checkpoints/cmapss/ppo
+
+shap:
+  background_samples: 100
+  test_samples: 500
+  output_dir: outputs/cmapss/shap
+
+compression:
+  pruning_amount_moderate: 0.30
+  pruning_amount_aggressive: 0.60
+  quantisation: int8
+  output_dir: outputs/cmapss/compressed
+
+outputs:
+  results_dir: outputs/cmapss/results
+  figures_dir: outputs/cmapss/figures
+  log_dir: logs/cmapss
+
+seed: 42
+device: cuda

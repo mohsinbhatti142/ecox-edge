@@ -1,0 +1,101 @@
+# ============================================================
+# EcoX-Edge — Configuration: NASA Milling Dataset
+# ============================================================
+
+dataset:
+  name: milling
+  mat_path: data/milling/mill.mat
+  n_runs: 16                  # total milling runs in mill.mat
+  n_sensors: 6                # ae_spindle, ae_table, vib_spindle, vib_table, smcAC, smcDC
+  sensor_names:
+    - ae_spindle
+    - ae_table
+    - vib_spindle
+    - vib_table
+    - smcAC
+    - smcDC
+  train_runs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]   # run indices (0-based)
+  test_runs:  [12, 13, 14, 15]
+
+preprocessing:
+  window_size: 60             # T: time-steps per window
+  step_size: 10               # stride s for sliding window
+  butterworth_order: 4
+  # Cutoff frequencies are estimated adaptively per channel via PSD;
+  # these values serve as upper-bound fallbacks (fraction of Nyquist).
+  butterworth_cutoff_fallback: 0.4
+
+vae:
+  latent_dim: 32
+  encoder_channels: [64, 128, 256]
+  kernel_size: 3
+  fc_hidden: 512
+  beta: 1.0
+  warmup_epochs: 25           # β is linearly ramped from 0 → beta over warmup_epochs
+  epochs: 50
+  batch_size: 64
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  checkpoint_dir: checkpoints/vae
+
+predictor:
+  # CNN-Transformer hybrid
+  cnn_filters: 128
+  cnn_kernel_size: 3
+  n_cnn_blocks: 3
+  d_model: 128
+  n_heads: 4                  # d_k = d_model / n_heads = 32
+  n_transformer_layers: 2
+  ffn_dim: 256
+  dropout: 0.2
+  regressor_hidden: 64
+  epochs: 50
+  batch_size: 64
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  checkpoint_dir: checkpoints/predictor
+
+ppo:
+  # MDP state: [ŷ_t, HI_t, Ê_t]
+  state_dim: 3
+  # Actions: 0=Normal, 1=Eco, 2=Stop
+  action_dim: 3
+  policy_hidden: [64, 64]
+  value_hidden: [64, 64]
+  lr: 3.0e-4
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_epsilon: 0.2
+  value_coeff: 0.5
+  entropy_coeff: 0.01
+  batch_size: 64
+  mini_batch_size: 32
+  ppo_epochs: 4               # optimisation passes per rollout
+  n_episodes: 1000
+  # Energy model: E_t = P_base + alpha_cpu * action_multiplier * delta_t
+  power_base_w: 2.5           # Jetson Nano idle
+  power_active_w: 7.5         # additional CPU/GPU when active
+  # Reward weights
+  alpha: 0.7                  # weight for maintenance reward
+  lam: 0.3                    # weight for energy penalty (λ in paper)
+  hi_terminal_threshold: 0.1  # stop episode when HI < this
+  checkpoint_dir: checkpoints/ppo
+
+shap:
+  background_samples: 100     # background dataset size for KernelSHAP
+  test_samples: 500
+  output_dir: outputs/shap
+
+compression:
+  pruning_amount_moderate: 0.30    # 30% structured pruning → 8.2 MB → 1.5 MB
+  pruning_amount_aggressive: 0.60  # 60% structured pruning → 0.83 MB
+  quantisation: int8
+  output_dir: outputs/compressed
+
+outputs:
+  results_dir: outputs/results
+  figures_dir: outputs/figures
+  log_dir: logs
+
+seed: 42
+device: cuda                  # "cuda" or "cpu"
